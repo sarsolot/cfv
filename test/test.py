@@ -30,6 +30,7 @@ from builtins import object
 
 import getopt
 import gzip
+import hashlib
 import locale
 import operator
 import os
@@ -683,6 +684,40 @@ def _hashsum_auto_filename_create_test(auto_filename, typename):
             f.write('hello\n')
         test_generic('%s -C -p %s -f %s %s' % (cfvcmd, tmpd, auto_filename, input_name), cfv_test)
         test_generic('%s -T -p %s -f %s' % (cfvcmd, tmpd, auto_filename), cfv_test)
+    finally:
+        shutil.rmtree(tmpd)
+
+
+def _hashsum_filename_test(typename, toolname, shaname):
+    """Test that the type is only auto-detected if the file name ends like one of its files."""
+    tmpd = tempfile.mkdtemp()
+    try:
+        input_name = 'input.txt'
+        with open(os.path.join(tmpd, input_name), 'wt') as f:
+            f.write('hello\n')
+        srcdir = toolname + '-src'
+        os.mkdir(os.path.join(tmpd, srcdir))
+
+        for cfname in ('release.' + toolname, toolname.upper() + 'S.txt', srcdir + '/' + toolname.upper() + 'S'):
+            test_generic('%s -C -p %s -f %s %s' % (cfvcmd, tmpd, cfname, input_name), cfv_test)
+            test_generic('%s -T -p %s -f %s' % (cfvcmd, tmpd, cfname), cfv_test)
+
+        # sha file with the same digest length, must not be read as typename
+        shafile = '%s-1.5.4.%s' % (toolname, shaname)
+        with open(os.path.join(tmpd, shafile), 'wt') as f:
+            f.write('%s *%s\n' % (hashlib.new(shaname, b'hello\n').hexdigest(), input_name))
+        test_generic('%s -T -p %s -f %s' % (cfvcmd, tmpd, shafile), cfv_test)
+
+        # tool name in the directory name, must still create sfv
+        def create_sfv_test(s, o):
+            if s != 0:
+                return 1
+            lines = readfile(os.path.join(tmpd, srcdir, 'release.sfv'), textmode=True).splitlines()
+            if not re.match(r'^%s [0-9A-Fa-f]{8}$' % re.escape(input_name), lines[-1]):
+                return 'bad sfv line: %r' % lines[-1]
+            return 0
+
+        test_generic('%s -C -p %s -f %s/release.sfv %s' % (cfvcmd, tmpd, srcdir, input_name), create_sfv_test)
     finally:
         shutil.rmtree(tmpd)
 
@@ -1846,6 +1881,7 @@ def all_tests():
     _hashsum_invalid_length_test('b2', 520)
     _hashsum_fixture_test(('test.b2', 'test.blk', 'B2SUMS', 'test.blake2b-256.b2', 'test.blake2b-384.b2'))
     _hashsum_auto_filename_create_test('B2SUMS', 'b2')
+    _hashsum_filename_test('b2', 'b2sum', 'sha512')
     _hashsum_malformed_hex_test('b2')
     _hashsum_tool_compat_test('b2', 'b2sum')
 
@@ -1855,6 +1891,7 @@ def all_tests():
         _hashsum_length_test('b3', 512)
         _hashsum_fixture_test(('test.b3', 'test.bk3', 'B3SUMS', 'test.blake3-512.b3', 'test.blake3-1024.b3', 'test.blake3-2048.b3'))
         _hashsum_auto_filename_create_test('B3SUMS', 'b3')
+        _hashsum_filename_test('b3', 'b3sum', 'sha256')
         _hashsum_malformed_hex_test('b3')
         _hashsum_tool_compat_test('b3', 'b3sum')
     else:

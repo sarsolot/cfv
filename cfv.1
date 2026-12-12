@@ -192,6 +192,8 @@ is a BLAKE2b b2sum format file (B2SUMS, .b2, .blk). Default digest size is 512 b
 .B b3
 is a BLAKE3 b3sum format file (B3SUMS, .b3, .bk3). Requires the Python blake3 module.
 .br
+b2 and b3 files are only detected by file name, otherwise use \-t, as their content looks the same as sha512 and sha256 files.
+.br
 .B torrent
 is a BitTorrent metainfo file
 .br

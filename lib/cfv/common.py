@@ -812,6 +812,15 @@ class HashSumBase(TextChksumType):
         TextChksumType.do_test_chksumfile_print_testingline(self, file, comment)
 
     @classmethod
+    def _is_valid_filename(cls, filename):
+        if not filename:
+            return False
+        lname = filename.lower()
+        if lname.endswith('.gz'):
+            lname = lname[:-3]
+        return re.search(cls.auto_filename_match, lname) is not None
+
+    @classmethod
     def auto_chksumfile_match(cls, file):
         if not cls._is_valid_filename(file.name):
             return False
@@ -842,8 +851,6 @@ class HashSumBase(TextChksumType):
 
     def make_addfile(self, filename):
         digest_size = config.hash_length // 8 if config.hash_length else self.digest_size
-        if self.max_digest_size and digest_size > self.max_digest_size:
-            raise CFVValueError('--length for %s must be between 8 and %d' % (self.name, self.max_digest_size * 8))
         cache_key = '%s-%d' % (self.hash_name, digest_size)
         digest = getfilehash(filename, cache_key, self._hash_func, digest_size)[0]
         hexdigest = strutil.hexlify(digest)
@@ -861,16 +868,7 @@ class BLAKE2(HashSumBase):
     hash_name = 'blake2b'
     _hash_func = staticmethod(hash.getfileblake2b)
     _std_ext = '.b2'
-    auto_filename_match = r'b2sum|\.(b2|blk)$'
-
-    @staticmethod
-    def _is_valid_filename(filename):
-        if not filename:
-            return False
-        lname = filename.lower()
-        if lname.endswith('.gz'):
-            lname = lname[:-3]
-        return lname.endswith('.b2') or lname.endswith('.blk') or 'b2sum' in os.path.basename(lname)
+    auto_filename_match = r'(b2sums?(\.txt)?|\.(b2|blk))$'
 
 
 cftypes.register_cftype(BLAKE2)
@@ -886,16 +884,7 @@ class BLAKE3(HashSumBase):
     hash_name = 'blake3'
     _hash_func = staticmethod(hash.getfileblake3)
     _std_ext = '.b3'
-    auto_filename_match = r'b3sum|\.(b3|bk3)$'
-
-    @staticmethod
-    def _is_valid_filename(filename):
-        if not filename:
-            return False
-        lname = filename.lower()
-        if lname.endswith('.gz'):
-            lname = lname[:-3]
-        return lname.endswith('.b3') or lname.endswith('.bk3') or 'b3sum' in os.path.basename(lname)
+    auto_filename_match = r'(b3sums?(\.txt)?|\.(b3|bk3))$'
 
 
 cftypes.register_cftype(BLAKE3)
